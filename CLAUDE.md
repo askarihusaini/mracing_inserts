@@ -135,10 +135,14 @@ psi; the splice allowable default is the core plate shear (placeholder). A push-
     1/8"  6.1 pcf: 272 (340) psi, G_W 41.0 ksi     3/16" 5.7 pcf: 244 (300) psi, 38.5 ksi
     1/8"  8.1 pcf: 400 (470) psi, G_W 54.0 ksi     3/16" 8.1 pcf: 400 (480) psi, 54.0 ksi
   Hexcel CR-III 5052 has no 4.1 pcf grade; if a panel is "4.1 pcf", confirm the designation.
-- DECIDED (Nov 2026, user): Gc = G_W, no /3. v2 and the MR26/MR25 sheets used G_W/3 (v2: Gc = 13667
-  = 41000/3 for 6.1 pcf), source unknown (the MR25 "Core Data" sheet links a PC Composites
-  datasheet, possibly the origin). The /3 is NOT conservative: a lower Gc gives a smaller radius.
-  The script keeps `Gc_scale` only as a sensitivity knob (1/3 shrinks the puck insert ~3%).
+- DECIDED (Nov 16 2026, user, reverses the earlier Nov decision): Gc = G_W/3, as in v2 and the MR26/MR25
+  sheets (v2: Gc = 13667 = 41000/3 for 6.1 pcf). Reason: the MR25 test correlation (sheet minimums reproduced
+  to ~1-4%) was done with G_W/3. Source of the /3 still unknown (the MR25 "Core Data" sheet links a PC
+  Composites datasheet, possibly the origin). Note the /3 is NOT conservative: a lower Gc gives a smaller radius
+  (RLCA fore, separate pucks: 0.489 in with G_W/3 vs 0.518 in with G_W; the DR3 slide's 0.518 used G_W).
+- The calculator is a first-principles ROUGH SIZING tool (FEA is too expensive); the plan is to calibrate it
+  against the coupon tests. The spool-neck check fails alone; the report states that the resin shares the
+  compression and that this is checked empirically.
 - Hexcel shear data is measured at 0.625 in thickness. Thicker core has lower strength
   (Hexcel K-factor), which is not applied yet.
 

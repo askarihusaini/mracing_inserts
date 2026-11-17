@@ -9,7 +9,7 @@
 %
 % CHANGES FROM THE G7 PLUG CALCULATOR
 %   * Plug material (G7/G10/G11) -> resin puck material (LAM-151-HT) with an Al spool inside.
-%   * Gc = G_W (the old G_W/3 is dropped). Link force is Rev15 (8140 N).
+%   * Gc = G_W/3, the same convention as the old calc and the MR25 test correlation. Link force is Rev15 (8140 N).
 %   * Both bolts of the bracket can share ONE puck, so the puck carries the bracket loads, or each bolt
 %     can have its own round puck ('separate'). A shared puck is a figure-8 (two overlapping circles)
 %     or a stadium (slot) selected with puck_layout. ECSS only covers one
@@ -70,7 +70,7 @@ tau_f_punch = 14000;             % skin through-thickness shear (punch) strength
 
 % Core (global 6.1 pcf, Hexcel HexWeb CR-III 5052 1/8-6.1, W direction)
 c         = 1;                   % core height (in)
-Gc        = 41000/3;               % core effective shear modulus (psi) = G_W.
+Gc        = 41000/3;             % core effective shear modulus (psi) = G_W/3 (old calc / MR25 convention)
 Twcrit    = 272;                 % core shear strength (psi), minimum value (old calc value)
 
 %% 3. RESIN PUCK MATERIAL  <-- EDIT
@@ -311,7 +311,8 @@ fprintf('  Spool neck compression       MS = %6.2f  (%.0f psi vs %.0f psi yield;
 if MS_neck < 0
     fprintf('    Neck alone FAILS. Neck OD for MS = 0 at the %.3f in bore: %.3f in (now %.3f in, flange OD %.3f in).\n', ...
             spool_hole_dia, OD_neck_req, spool_neck_dia, spool_flange_OD);
-    fprintf('    The resin around the neck may share the compression; this check ignores that.\n');
+    fprintf('    The resin around the neck shares the compression, which this neck-only check ignores.\n');
+    fprintf('    Treated as conservative; to be checked by coupon test.\n');
 end
 if strcmpi(puck_layout, 'separate') && strcmpi(load_mode, 'bracket')
     spacing_min = 2*b_design + min_ligament;      % two round pucks plus the core ligament between them
