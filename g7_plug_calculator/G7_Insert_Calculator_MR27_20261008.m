@@ -11,7 +11,7 @@ clear; close all; clc;
 % Default is worst load case from ME27_Suspension_Loads_Rev14
 link_force_N          = 8150;    % max link force (N)
 angle_from_normal_deg = 10.45;   % link angle from panel normal (deg) based on MR26 FLCA-F geometry
-bracket_type          = 'A';     % 'A' or 'B' bracket style
+bracket_type          = 'B';     % 'A' or 'B' bracket style
 a                     = 1.52;    % distance between bolts (in)
 y                     = 0.4185;  % spherical to middle of bracket base (in)
 
@@ -31,8 +31,8 @@ n_bolts      = 2;                % bolts per bracket
 % f = 0.055); here f is built from our ply count and ply thickness.
 
 % Face sheet (one skin)
-n_plies   = 3;                   % plies per face sheet
-t_ply_mm  = .18;                 % cured ply thickness (mm)
+n_plies   = 4;                   % plies per face sheet
+t_ply_mm  = 0.255;               % cured ply thickness (mm)
 f         = n_plies * t_ply_mm / 25.4;   % face sheet thickness (in)
 vf        = 0.3;                 % Poisson's ratio = sqrt(vxy*vyx)
 Ef        = 4.33e6;              % Young's modulus (psi) = sqrt(Ex*Ey) (SES value)
@@ -42,10 +42,10 @@ tau_f_punch = 14000;             % skin through-thickness shear (punch) strength
 % Core
 c         = 1;                   % core height (in)
 Sc        = 0.125;               % core cell size (in)
-Gc        = 22000;               % core effective shear modulus (psi)
-Twcrit    = 90;                  % core shear strength (psi), minimum value (old calc value)
+Gc        = 13667;               % core effective shear modulus (psi) - 6.1 pcf, 1/8-5052-.0015
+Twcrit    = 272;                 % core shear strength (psi), minimum value (old calc value)
 
-%% 3. PLUG MATERIAL
+%% 3. PLUG MATERIAL  <-- EDIT
 % All values are placeholders, replace with numbers from datasheet of the
 % stuff we actually buy
 %   Fcu_flat: compressive strength, flatwise (load along plug axis)
@@ -67,8 +67,6 @@ switch plug_material
         mat.name = 'G11';     mat.rho_gcc = 1.82;
         mat.Fcu_flat = 60000; mat.Fbru = 35000; mat.Fsu_perp = 19000;
         mat.T_max_C = 170;    mat.verified = false;
-    otherwise
-        error('Unknown plug_material "%s" - add a case above.', plug_material);
 end
 
 cure_temp_F = 350;               % monocoque cure temperature (F)  <-- EDIT if you lower it
@@ -153,8 +151,8 @@ i1 = find(MS_plug >= 0, 1);   i2 = find(MS_pot >= 0, 1);
 if isempty(i1) || isempty(i2)
     error('No radius under 4" satisfies the ECSS check - loads too high for this panel.');
 end
-b_ecss    = b(i1);      % plug radius from ECSS core shear
-bp_ecss   = bp(i2);     % potting radius from ECSS core shear (= old calc result)
+b_ecss   = b(i1);
+bp_potted = max(bp(i2), b_min);
 
 %% 8. NEW RIGID-PLUG CHECKS
 % The plug is SIZED like old calc sizes potting (ECSS core shear), plus two
@@ -170,15 +168,6 @@ req_names = {'ECSS core shear (old calc eqns)', 'Face-sheet punch-out', ...
              'Edge distance', 'Minimum radius floor'};
 req_vals  = [b_ecss, b_punch, b_edge, b_min];
 [b_req, igov] = max(req_vals);
-
-% Potted reference: same breakdown. Face-sheet punch-out applies here too
-% (the skin is bonded to the potting out to bp and shears at that edge),
-% but the old calc never checked it. Edge distance doesn't apply: the
-% bolt hole is in the Al spool, not the potting.
-pot_names = {'ECSS core shear (old calc eqns)', 'Face-sheet punch-out (not in old calc)', ...
-             'Minimum radius floor'};
-pot_vals  = [bp_ecss, b_punch, b_min];
-[bp_potted, igov_pot] = max(pot_vals);
 if b_step > 0
     b_design = ceil(b_req/b_step - 1e-9)*b_step;
 else
@@ -221,19 +210,14 @@ fprintf('P = %.0f lb   Q = %.0f lb   M = %.0f lb-in   (friction credit %.0f lb)\
 fprintf('Panel: f = %.4f in (%d plies x %.3f mm), c = %.3f in\n', f, n_plies, t_ply_mm, c);
 
 fprintf('\n=== POTTED REFERENCE INSERT (old calc method) ===\n');
-fprintf('Required potting radius by failure mode:\n');
-for k = 1:numel(pot_vals)
-    tag = '';  if k == igov_pot, tag = '  <-- governs'; end
-    fprintf('  %-40s %6.3f in%s\n', pot_names{k}, pot_vals(k), tag);
-end
-fprintf('Real potting radius: %.3f in  (old calc alone would give %.3f in)\n', bp_potted, max(bp_ecss, b_min));
+fprintf('Real potting radius: %.3f in\n', bp_potted);
 fprintf('Mass: %.1f g total = %.1f g Al spool (%.4f in^3, %.3f in long) + %.1f g potting (%.3f in^3)\n', ...
         1000*m_potted, 1000*m_spool, V_spool, L_spool, 1000*m_potting, V_potting);
 
 fprintf('\n=== %s PLUG: REQUIRED RADIUS BY FAILURE MODE ===\n', mat.name);
 for k = 1:numel(req_vals)
     tag = '';  if k == igov, tag = '  <-- governs'; end
-    fprintf('  %-40s %6.3f in%s\n', req_names{k}, req_vals(k), tag);
+    fprintf('  %-28s %6.3f in%s\n', req_names{k}, req_vals(k), tag);
 end
 fprintf('Plug radius to machine: %.4f in (dia %.4f in), approx. mass %.1f g\n', ...
         b_design, 2*b_design, 1000*m_plug);
@@ -269,7 +253,7 @@ if make_plots
     plot(b, MS_plug, 'r', 'LineWidth', 2); hold on;
     plot(bp, MS_pot, 'b--', 'LineWidth', 1.5);
     plot(b_ecss, 0, 'ro', 'MarkerFaceColor', 'r');
-    plot(bp_ecss, 0, 'bo', 'MarkerFaceColor', 'b');
+    plot(bp_potted, 0, 'bo', 'MarkerFaceColor', 'b');
     yline(0, 'k:');
     xlim([0 2]); ylim([-1 1]);
     xlabel('Radius (in)'); ylabel('Margin of safety (ECSS core shear)');
